@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>J.A.R.V.I.S. — Личный ассистент</title>
+<style>
+  :root {
+    --bg: #030914;
+    --panel: rgba(8, 22, 44, 0.78);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.2);
+    --blue: #0ea5e9;
+    --text: #e0f7ff;
+    --muted: #7aa3be;
+    --danger: #f43f5e;
+    --ok: #34d399;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(circle at 50% 18%, rgba(14, 165, 233, 0.22), transparent 46%),
+      linear-gradient(180deg, #040d1d 0%, var(--bg) 100%);
+    display: flex;
+    justify-content: center;
+    padding: 16px 12px 28px;
+  }
+  .app {
+    width: 100%;
+    max-width: 460px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 4px;
+  }
+  .brand {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+  }
+  .sys-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: var(--ok);
+    background: rgba(52, 211, 153, 0.08);
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid rgba(34, 211, 238, 0.22);
+    border-radius: 18px;
+    padding: 14px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 28px rgba(14, 165, 233, 0.09);
+  }
+  .reactor-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0 4px;
+  }
+  .reactor {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    background: radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, rgba(14, 165, 233, 0.06) 58%, transparent 72%);
+  }
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(34, 211, 238, 0.55);
+    transition: 0.25s ease;
+  }
+  .ring.r1 {
+    inset: 4px;
+    border-style: dashed;
+    animation: spin 18s linear infinite;
+  }
+  .ring.r2 {
+    inset: 18px;
+    border-width: 3px;
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    animation: spinRev 9s linear infinite;
+  }
+  .ring.r3 {
+    inset: 34px;
+    border: 2px solid rgba(34, 211, 238, 0.85);
+    box-shadow: 0 0 20px rgba(34, 211, 238, 0.55), inset 0 0 18px rgba(34, 211, 238, 0.35);
+  }
+  .core {
+    position: relative;
+    z-index: 2;
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ecfeff 0%, #22d3ee 48%, #0284c7 100%);
+    box-shadow: 0 0 28px rgba(34, 211, 238, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.65rem;
+    color: #032232;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .reactor.listening .ring.r1 { animation-duration: 3s; border-color: #34d399; }
+  .reactor.listening .ring.r2 { animation-duration: 2s; border-color: #34d399; border-top-color: transparent; border-bottom-color: transparent; }
+  .reactor.listening .core {
+    transform: scale(1.09);
+    background: radial-gradient(circle, #ecfdf5 0%, #34d399 55%, #059669 100%);
+    box-shadow: 0 0 38px rgba(52, 211, 153, 0.95);
+  }
+  .reactor.speaking .core {
+    animation: speakPulse 0.48s ease-in-out infinite alternate;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinRev { to { transform: rotate(-360deg); } }
+  @keyframes speakPulse {
+    from { transform: scale(1); box-shadow: 0 0 24px rgba(34, 211, 238, 0.75); }
+    to   { transform: scale(1.13); box-shadow: 0 0 42px rgba(34, 211, 238, 1); }
+  }
+  .state-line {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--cyan);
+    text-align: center;
+    min-height: 1.3em;
+  }
+  .reply-box {
+    width: 100%;
+    text-align: center;
+    font-size: 0.95rem;
+    color: #fff;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(34, 211, 238, 0.08);
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    min-height: 44px;
+    line-height: 1.35;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+  .input-row input {
+    flex: 1;
+    background: rgba(3, 12, 28, 0.85);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    border-radius: 12px;
+    padding: 11px 12px;
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .input-row input:focus { border-color: var(--cyan); }
+  .btn {
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    background: rgba(14, 165, 233, 0.16);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-send {
+    background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+    border-color: transparent;
+    color: #031524;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .chip {
+    border: 1px solid rgba(34, 211, 238, 0.28);
+    background: rgba(34, 211, 238, 0.08);
+    color: #bae6fd;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip:active { background: rgba(34, 211, 238, 0.24); }
+  .timer-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(244, 63, 94, 0.14);
+    border: 1px solid rgba(244, 63, 94, 0.4);
+    font-weight: 800;
+    color: #fecdd3;
+    margin-top: 10px;
+  }
+  .timer-bar.show { display: flex; }
+  .log {
+    max-height: 170px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .msg {
+    font-size: 0.8rem;
+    padding: 7px 10px;
+    border-radius: 10px;
+    line-height: 1.35;
+  }
+  .msg.u { background: rgba(255,255,255,0.06); color: #e2e8f0; align-self: flex-end; }
+  .msg.j { background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.2); color: #cffafe; align-self: flex-start; }
+  .section-title {
+    font-size: 0.74rem;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 8px;
+    font-weight: 700;
+  }
+  .custom-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .custom-form input {
+    background: rgba(3, 12, 28, 0.85);
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 0.8rem;
+  }
+  .custom-form .full { grid-column: 1 / -1; }
+  .custom-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .custom-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    padding: 6px 10px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+  }
+  .del {
+    color: var(--danger);
+    cursor: pointer;
+    font-weight: 800;
+    padding: 2px 6px;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .toggle-row label { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">J.A.R.V.I.S.</div>
+    <div class="sys-badge" id="sysStatus">● ОНЛАЙН</div>
+  </div>
+
+  <div class="panel">
+    <div class="reactor-wrap">
+      <div class="reactor" id="reactor" title="Нажми, чтобы говорить">
+        <div class="ring r1"></div>
+        <div class="ring r2"></div>
+        <div class="ring r3"></div>
+        <div class="core" id="coreIcon">🎙</div>
+      </div>
+      <div class="state-line" id="stateLine">Нажми на реактор или введи команду</div>
+      <div class="reply-box" id="replyBox">Системы запущены. К вашим услугам, сэр.</div>
+    </div>
+
+    <div class="timer-bar" id="timerBar">
+      <span id="timerText">⏱ 00:00</span>
+      <button class="btn" id="btnCancelTimer" style="padding:4px 10px;font-size:0.74rem;">Отмена</button>
+    </div>
+
+    <div style="margin-top:12px" class="input-row">
+      <input type="text" id="cmdInput" placeholder="Например: открой YouTube..." autocomplete="off" />
+      <button class="btn btn-send" id="btnSend">➤</button>
+    </div>
+
+    <div class="chips" id="quickChips">
+      <button class="chip" data-cmd="Открой YouTube">▶ YouTube</button>
+      <button class="chip" data-cmd="Открой Telegram">✈ Telegram</button>
+      <button class="chip" data-cmd="Открой Google">🔎 Google</button>
+      <button class="chip" data-cmd="Сколько времени">🕒 Время</button>
+      <button class="chip" data-cmd="Таймер на 30 секунд">⏱ Таймер 30с</button>
+      <button class="chip" data-cmd="Статус системы">⚙ Статус</button>
+      <button class="chip" data-cmd="Найди на YouTube баскетбол">🏀 Поиск YT</button>
+    </div>
+
+    <div class="toggle-row">
+      <label><input type="checkbox" id="chkVoice" checked /> Озвучивать ответы</label>
+      <span id="micSupport">Голос: проверка...</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">Журнал команд</div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">Свои команды (сохраняются на устройстве)</div>
+    <div class="custom-form">
+      <input id="cPhrase" placeholder="Фраза (напр: открой стим)" />
+      <input id="cUrl" placeholder="Ссылка (https://...)" />
+      <input id="cReply" class="full" placeholder="Ответ (напр: Да, сэр. Открываю Steam.)" />
+      <button class="btn btn-send full" id="btnAddCustom">+ Добавить команду</button>
+    </div>
+    <div class="custom-list" id="customList"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const reactor = document.getElementById('reactor');
+  const coreIcon = document.getElementById('coreIcon');
+  const stateLine = document.getElementById('stateLine');
+  const replyBox = document.getElementById('replyBox');
+  const cmdInput = document.getElementById('cmdInput');
+  const btnSend = document.getElementById('btnSend');
+  const chkVoice = document.getElementById('chkVoice');
+  const micSupport = document.getElementById('micSupport');
+  const logEl = document.getElementById('log');
+  const timerBar = document.getElementById('timerBar');
+  const timerText = document.getElementById('timerText');
+  const btnCancelTimer = document.getElementById('btnCancelTimer');
+  const customList = document.getElementById('customList');
+
+  const STORAGE_KEY = 'jarvis_custom_cmds_v1';
+  let customCmds = loadCustom();
+  let timerInterval = null;
+  let recognition = null;
+  let isListening = false;
+
+  const hasNative = () => !!(window.JarvisNative);
+  const SITES = [
+    { keys: ['youtube music', 'ютуб мьюзик', 'музык'], name: 'YouTube Music', pkg: 'com.google.android.apps.youtube.music', url: 'https://music.youtube.com' },
+    { keys: ['youtube', 'ютуб', 'ютьюб'], name: 'YouTube', pkg: 'com.google.android.youtube', url: 'https://www.youtube.com' },
+    { keys: ['telegram', 'телеграм', 'тг'], name: 'Telegram', pkg: 'org.telegram.messenger', url: 'https://web.telegram.org' },
+    { keys: ['minecraft', 'майнкрафт', 'майн'], name: 'Minecraft', pkg: 'com.mojang.minecraftpe', url: 'https://www.minecraft.net' },
+    { keys: ['discord', 'дискорд'], name: 'Discord', pkg: 'com.discord', url: 'https://discord.com/app' },
+    { keys: ['instagram', 'инстаграм', 'инста'], name: 'Instagram', pkg: 'com.instagram.android', url: 'https://www.instagram.com' },
+    { keys: ['tiktok', 'тикток', 'тик ток'], name: 'TikTok', pkg: 'com.zhiliaoapp.musically', url: 'https://www.tiktok.com' },
+    { keys: ['spotify', 'спотифай'], name: 'Spotify', pkg: 'com.spotify.music', url: 'https://open.spotify.com' },
+    { keys: ['google', 'гугл', 'браузер', 'chrome', 'хром'], name: 'Chrome / Google', pkg: 'com.android.chrome', url: 'https://www.google.com' },
+    { keys: ['github', 'гитхаб'], name: 'GitHub', pkg: 'com.github.android', url: 'https://github.com' },
+    { keys: ['карты', 'maps', 'навигатор'], name: 'Карты', pkg: 'com.google.android.apps.maps', url: 'https://maps.google.com' },
+    { keys: ['переводчик', 'translate'], name: 'Переводчик', pkg: 'com.google.android.apps.translate', url: 'https://translate.google.com' },
+    { keys: ['настройки', 'settings'], name: 'Настройки', pkg: 'com.android.settings', url: '' },
+    { keys: ['часы', 'будильник', 'clock'], name: 'Часы', pkg: 'com.google.android.deskclock', url: '' },
+    { keys: ['новости', 'news'], name: 'Новости', pkg: '', url: 'https://news.google.com' }
+  ];
+
+  function loadCustom() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+  }
+  function saveCustom() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(customCmds)); } catch {}
+    renderCustom();
+  }
+  function renderCustom() {
+    customList.innerHTML = '';
+    customCmds.forEach((c, idx) => {
+      const row = document.createElement('div');
+      row.className = 'custom-item';
+      row.innerHTML = `<span><b>«${esc(c.phrase)}»</b> → ${esc(c.reply)}</span><span class="del" title="Удалить">✕</span>`;
+      row.querySelector('.del').addEventListener('click', () => {
+        customCmds.splice(idx, 1);
+        saveCustom();
+      });
+      customList.appendChild(row);
+    });
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function addLog(who, text) {
+    const div = document.createElement('div');
+    div.className = `msg ${who}`;
+    div.textContent = (who === 'u' ? 'Вы: ' : 'J.A.R.V.I.S.: ') + text;
+    logEl.prepend(div);
+  }
+
+  function speak(text) {
+    replyBox.textContent = text;
+    addLog('j', text);
+    if (!chkVoice.checked) return;
+    if (hasNative() && typeof window.JarvisNative.speak === 'function') {
+      try {
+        reactor.classList.add('speaking');
+        window.JarvisNative.speak(text);
+        setTimeout(() => reactor.classList.remove('speaking'), Math.min(5000, Math.max(1200, text.length * 65)));
+        return;
+      } catch {}
+    }
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ru-RU';
+      u.rate = 1.03;
+      u.pitch = 0.92;
+      const voices = window.speechSynthesis.getVoices();
+      const ru = voices.find(v => /ru/i.test(v.lang));
+      if (ru) u.voice = ru;
+      u.onstart = () => reactor.classList.add('speaking');
+      u.onend = () => reactor.classList.remove('speaking');
+      u.onerror = () => reactor.classList.remove('speaking');
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function openLink(url) {
+    if (!url) return;
+    if (hasNative() && typeof window.JarvisNative.openUrl === 'function') {
+      try { window.JarvisNative.openUrl(url); return; } catch {}
+    }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch {}
+  }
+
+  function openApp(site) {
+    if (hasNative() && typeof window.JarvisNative.openApp === 'function' && site.pkg) {
+      try { window.JarvisNative.openApp(site.pkg, site.url || ''); return; } catch {}
+    }
+    if (site.url) openLink(site.url);
+  }
+
+  function startTimer(seconds) {
+    if (timerInterval) clearInterval(timerInterval);
+    let left = Math.max(1, Math.floor(seconds));
+    timerBar.classList.add('show');
+    const draw = () => {
+      const m = String(Math.floor(left / 60)).padStart(2, '0');
+      const s = String(left % 60).padStart(2, '0');
+      timerText.textContent = `⏱ ${m}:${s}`;
+    };
+    if (hasNative() && typeof window.JarvisNative.setTimer === 'function') {
+      try { window.JarvisNative.setTimer(left, 'J.A.R.V.I.S.'); } catch {}
+    }
+    draw();
+    timerInterval = setInterval(() => {
+      left--;
+      if (left <= 0) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerBar.classList.remove('show');
+        speak('Сэр, время вышло!');
+      } else {
+        draw();
+      }
+    }, 1000);
+  }
+
+  btnCancelTimer.addEventListener('click', () => {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    timerBar.classList.remove('show');
+    speak('Таймер отменён, сэр.');
+  });
+
+  function safeEvalMath(expr) {
+    const cleaned = expr.replace(/,/g, '.').replace(/[^\d+\-*/().\s]/g, '').trim();
+    if (!cleaned || !/\d/.test(cleaned)) return null;
+    try {
+      const fn = new Function(`"use strict"; return (${cleaned});`);
+      const res = fn();
+      return (typeof res === 'number' && Number.isFinite(res)) ? Math.round(res * 10000) / 10000 : null;
+    } catch { return null; }
+  }
+
+  async function runCommand(raw) {
+    const text = (raw || '').trim();
+    if (!text) return;
+    addLog('u', text);
+    const low = text.toLowerCase();
+
+    // 1. Custom user commands
+    for (const c of customCmds) {
+      if (c.phrase && low.includes(c.phrase.toLowerCase())) {
+        speak(c.reply || `Да, сэр. Выполняю: ${c.phrase}.`);
+        if (c.url && /^https?:\/\//i.test(c.url)) setTimeout(() => openLink(c.url), 450);
+        return;
+      }
+    }
+
+    // 2. YouTube search
+    const ytMatch = low.match(/(?:найди|поищи|включи)\s+(?:на|в)\s+(?:youtube|ютуб[а-я]*)\s+(.+)/i);
+    if (ytMatch) {
+      const q = ytMatch[1].trim();
+      speak(`Да, сэр. Ищу «${q}» на YouTube.`);
+      setTimeout(() => openLink(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`), 450);
+      return;
+    }
+
+    // 3. Google search
+    const gMatch = low.match(/(?:найди|погугли|загугли|поиск)\s+(.+)/i);
+    if (gMatch) {
+      const q = gMatch[1].trim();
+      speak(`Да, сэр. Ищу «${q}».`);
+      setTimeout(() => openLink(`https://www.google.com/search?q=${encodeURIComponent(q)}`), 450);
+      return;
+    }
+
+    // 4. Open site commands
+    if (/(открой|запусти|перейди|включи)/i.test(low)) {
+      for (const s of SITES) {
+        if (s.keys.some(k => low.includes(k))) {
+          speak(`Да, сэр. Открываю ${s.name}.`);
+          setTimeout(() => openApp(s), 450);
+          return;
+        }
+      }
+    }
+
+    // 5. Timer
+    const tMatch = low.match(/таймер\s+(?:на\s+)?(\d+)\s*(секунд|сек|с|минут|мин|м|час|ч)?/i);
+    if (tMatch) {
+      const num = parseInt(tMatch[1], 10);
+      const unit = (tMatch[2] || 'с').toLowerCase();
+      let sec = num;
+      if (unit.startsWith('м')) sec = num * 60;
+      else if (unit.startsWith('ч')) sec = num * 3600;
+      startTimer(sec);
+      speak(`Да, сэр. Таймер запущен на ${num} ${unit.startsWith('м') ? 'мин.' : unit.startsWith('ч') ? 'ч.' : 'сек.'}`);
+      return;
+    }
+
+    // 6. Time / Date
+    if (/(сколько времени|который час|время)/i.test(low)) {
+      const now = new Date();
+      const t = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      speak(`Сэр, сейчас ровно ${t}.`);
+      return;
+    }
+    if (/(какая дата|какое число|какой день|дата)/i.test(low)) {
+      const now = new Date();
+      const d = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      speak(`Сегодня ${d}, сэр.`);
+      return;
+    }
+
+    // 7. System status
+    if (/(статус|диагностик|батаре|заряд)/i.test(low)) {
+      let batTxt = '';
+      if (hasNative() && typeof window.JarvisNative.getBattery === 'function') {
+        try {
+          const info = window.JarvisNative.getBattery();
+          if (info) batTxt = ` ${info}`;
+        } catch {}
+      } else {
+        try {
+          if (navigator.getBattery) {
+            const b = await navigator.getBattery();
+            batTxt = ` Заряд батареи ${Math.round(b.level * 100)}%${b.charging ? ' (заряжается)' : ''}.`;
+          }
+        } catch {}
+      }
+      speak(`Все системы в норме, сэр. Сеть ${navigator.onLine ? 'подключена' : 'оффлайн'}.${batTxt}`);
+      return;
+    }
+
+    // 8. Math
+    const mMatch = low.match(/(?:посчитай|вычисли|сколько будет)\s+(.+)/i);
+    if (mMatch) {
+      const res = safeEvalMath(mMatch[1]);
+      if (res !== null) {
+        speak(`Результат: ${res}, сэр.`);
+        return;
+      }
+    }
+
+    // 9. Small talk
+    if (/(привет|здравствуй|джарвис|jarvis)/i.test(low)) {
+      speak('Да, сэр. Слушаю ваши команды.');
+      return;
+    }
+    if (/(спасибо|молодец|красавчик)/i.test(low)) {
+      speak('Всегда к вашим услугам, сэр.');
+      return;
+    }
+
+    // Fallback
+    speak(`Принято, сэр. Команда «${text}» пока не задана — можете добавить её ниже в разделе «Свои команды» или сказать «Открой YouTube».`);
+  }
+
+  // Speech recognition setup
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    micSupport.textContent = 'Голос: готов';
+    recognition = new SR();
+    recognition.lang = 'ru-RU';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      isListening = true;
+      reactor.classList.add('listening');
+      coreIcon.textContent = '●';
+      stateLine.textContent = 'Слушаю вас, сэр...';
+    };
+    recognition.onend = () => {
+      isListening = false;
+      reactor.classList.remove('listening');
+      coreIcon.textContent = '🎙';
+      stateLine.textContent = 'Нажми на реактор или введи команду';
+    };
+    recognition.onresult = (e) => {
+      const heard = e.results?.[0]?.[0]?.transcript || '';
+      if (heard) {
+        cmdInput.value = heard;
+        runCommand(heard);
+      }
+    };
+    recognition.onerror = () => {
+      stateLine.textContent = 'Микрофон недоступен — введите команду текстом';
+    };
+  } else {
+    micSupport.textContent = 'Голос: только текст';
+  }
+
+  window.onJarvisVoice = (heard) => {
+    reactor.classList.remove('listening');
+    coreIcon.textContent = '🎙';
+    stateLine.textContent = 'Нажми на реактор или введи команду';
+    if (heard && String(heard).trim()) {
+      cmdInput.value = heard;
+      runCommand(heard);
+    }
+  };
+  if (hasNative()) {
+    micSupport.textContent = 'Android голос: готов';
+  }
+
+  reactor.addEventListener('click', () => {
+    if (hasNative() && typeof window.JarvisNative.listen === 'function') {
+      try {
+        reactor.classList.add('listening');
+        coreIcon.textContent = '●';
+        stateLine.textContent = 'Слушаю вас, сэр...';
+        window.JarvisNative.listen();
+        return;
+      } catch {}
+    }
+    if (!recognition) {
+      speak('Распознавание речи не поддерживается в этом браузере, сэр. Используйте поле ввода.');
+      return;
+    }
+    if (isListening) recognition.stop();
+    else {
+      try { recognition.start(); } catch {}
+    }
+  });
+
+  btnSend.addEventListener('click', () => {
+    const v = cmdInput.value;
+    cmdInput.value = '';
+    runCommand(v);
+  });
+  cmdInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') btnSend.click();
+  });
+
+  document.querySelectorAll('#quickChips .chip').forEach(ch => {
+    ch.addEventListener('click', () => runCommand(ch.dataset.cmd));
+  });
+
+  document.getElementById('btnAddCustom').addEventListener('click', () => {
+    const phrase = document.getElementById('cPhrase').value.trim();
+    const url = document.getElementById('cUrl').value.trim();
+    const reply = document.getElementById('cReply').value.trim();
+    if (!phrase) return;
+    customCmds.push({ phrase, url, reply: reply || `Да, сэр. Открываю ${phrase}.` });
+    document.getElementById('cPhrase').value = '';
+    document.getElementById('cUrl').value = '';
+    document.getElementById('cReply').value = '';
+    saveCustom();
+    speak(`Команда «${phrase}» сохранена, сэр.`);
+  });
+
+  renderCustom();
+})();
+</script>
+</body>
+</html>
